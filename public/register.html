@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign up — ShopKart</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/store.css" />
+  </head>
+  <body>
+    <div class="page-wrap">
+      <div id="site-header"></div>
+      <main class="container">
+        <div class="page-panel" style="max-width: 520px">
+          <h1>Create account</h1>
+          <p class="muted">Shop, save your address, and track shipments from one place.</p>
+          <div id="alert"></div>
+          <form id="reg-form">
+            <div class="field">
+              <label for="full_name">Full name</label>
+              <input id="full_name" name="full_name" required />
+            </div>
+            <div class="field">
+              <label for="email">Email</label>
+              <input id="email" name="email" type="email" required autocomplete="username" />
+            </div>
+            <div class="field">
+              <label for="password">Password</label>
+              <input id="password" name="password" type="password" required minlength="6" autocomplete="new-password" />
+            </div>
+            <div class="field">
+              <label for="phone">Phone</label>
+              <input id="phone" name="phone" type="tel" />
+            </div>
+            <div class="field">
+              <label for="address">Default shipping address</label>
+              <textarea id="address" name="address" placeholder="Flat, street, city, pincode"></textarea>
+            </div>
+            <button class="btn btn-secondary btn-block" type="submit">Sign up</button>
+          </form>
+          <p class="muted" style="margin-top: 16px">
+            Already have an account? <a href="/login.html" style="color: var(--fk-blue); font-weight: 600">Login</a>
+          </p>
+        </div>
+      </main>
+    </div>
+    <script src="/js/api.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>
+      (async () => {
+        await renderTopNav();
+        const me = await api('/api/me').catch(() => ({ user: null }));
+        if (me.user) location.href = '/index.html';
+        const form = document.getElementById('reg-form');
+        const alertBox = document.getElementById('alert');
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          alertBox.innerHTML = '';
+          const fd = new FormData(form);
+          try {
+            await api('/api/register', {
+              method: 'POST',
+              body: JSON.stringify({
+                full_name: fd.get('full_name'),
+                email: fd.get('email'),
+                password: fd.get('password'),
+                phone: fd.get('phone'),
+                address: fd.get('address'),
+              }),
+            });
+            alertBox.innerHTML = `<div class="alert alert-success">Welcome! Redirecting…</div>`;
+            setTimeout(() => (location.href = '/index.html'), 600);
+          } catch (err) {
+            alertBox.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

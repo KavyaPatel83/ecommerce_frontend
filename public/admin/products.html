@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en" data-root="..">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Products — Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/admin.css" />
+  </head>
+  <body class="admin-shell">
+    <div class="admin-top">
+      <div class="container">
+        <div class="admin-brand">Shop<span>Kart</span> Admin</div>
+        <nav class="admin-nav">
+          <a href="/admin/index.html">Dashboard</a>
+          <a href="/admin/customers.html">Customers</a>
+          <a class="active" href="/admin/products.html">Products</a>
+          <a href="/admin/orders.html">Orders</a>
+          <a href="/admin/database.html">Database</a>
+          <a href="/index.html">View storefront</a>
+        </nav>
+      </div>
+    </div>
+    <div class="admin-body container">
+      <h1 style="margin-top: 0">Products</h1>
+      <div id="alert"></div>
+      <div class="summary-card" style="margin-bottom: 18px">
+        <h2 style="margin-top: 0; font-size: 16px">Add product</h2>
+        <form id="add-form" class="toolbar" style="flex-direction: column; align-items: stretch">
+          <div class="field"><label>Name</label><input name="name" required /></div>
+          <div class="field"><label>Description</label><textarea name="description"></textarea></div>
+          <div class="field"><label>Price (₹)</label><input name="price" type="number" step="0.01" required /></div>
+          <div class="field"><label>Image URL</label><input name="image_url" placeholder="https://…" /></div>
+          <div class="field"><label>Category</label><select name="category_id" id="cat-select"></select></div>
+          <div class="field"><label>Stock</label><input name="stock" type="number" value="10" /></div>
+          <button class="btn btn-secondary" type="submit">Save product</button>
+        </form>
+      </div>
+      <div class="table-wrap">
+        <table class="data" id="tbl">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Category</th>
+              <th>Price</th>
+              <th>Stock</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <script src="/js/api.js"></script>
+    <script>
+      function money(n) {
+        return '₹' + Number(n).toLocaleString('en-IN');
+      }
+      function esc(s) {
+        const d = document.createElement('div');
+        d.textContent = s == null ? '' : String(s);
+        return d.innerHTML;
+      }
+      async function loadCategories() {
+        const { categories } = await api('/api/categories');
+        const sel = document.getElementById('cat-select');
+        sel.innerHTML = categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+      }
+      async function loadProducts() {
+        const { products } = await api('/api/admin/products');
+        const tbody = document.querySelector('#tbl tbody');
+        tbody.innerHTML = products
+          .map(
+            (p) => `<tr data-id="${p.id}">
+            <td>${p.id}</td>
+            <td>${esc(p.name)}</td>
+            <td>${esc(p.category_name || '')}</td>
+            <td>${money(p.price)}</td>
+            <td><input type="number" class="stock-inp" value="${p.stock}" style="width:72px" /></td>
+            <td>
+              <button type="button" class="btn btn-ghost" data-act="save" style="padding:6px 10px;font-size:12px">Save</button>
+              <button type="button" class="btn btn-ghost" data-act="del" style="padding:6px 10px;font-size:12px;color:#c62828">Delete</button>
+            </td>
+          </tr>`
+          )
+          .join('');
+        tbody.querySelectorAll('tr[data-id]').forEach((row) => {
+          row.addEventListener('click', async (ev) => {
+            const t = ev.target;
+            if (!(t instanceof HTMLElement)) return;
+            const act = t.getAttribute('data-act');
+            const id = row.getAttribute('data-id');
+            if (act === 'save') {
+              const stock = row.querySelector('.stock-inp').value;
+              try {
+                await api('/api/admin/products/' + id, {
+                  method: 'PUT',
+                  body: JSON.stringify({ stock: Number(stock) }),
+                });
+                document.getElementById('alert').innerHTML = `<div class="alert alert-success">Updated #${id}</div>`;
+              } catch (e) {
+                document.getElementById('alert').innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
+              }
+            }
+            if (act === 'del') {
+              if (!confirm('Delete this product?')) return;
+              try {
+                await api('/api/admin/products/' + id, { method: 'DELETE' });
+                await loadProducts();
+              } catch (e) {
+                document.getElementById('alert').innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
+              }
+            }
+          });
+        });
+      }
+      (async () => {
+        const me = await api('/api/me').catch(() => ({ user: null }));
+        if (!me.user || me.user.role !== 'admin') {
+          location.href = '/login.html';
+          return;
+        }
+        await loadCategories();
+        await loadProducts();
+        document.getElementById('add-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          try {
+            await api('/api/admin/products', {
+              method: 'POST',
+              body: JSON.stringify({
+                name: fd.get('name'),
+                description: fd.get('description'),
+                price: fd.get('price'),
+                image_url: fd.get('image_url'),
+                category_id: fd.get('category_id'),
+                stock: fd.get('stock'),
+              }),
+            });
+            e.target.reset();
+            document.getElementById('alert').innerHTML = `<div class="alert alert-success">Product created.</div>`;
+            await loadProducts();
+          } catch (err) {
+            document.getElementById('alert').innerHTML = `<div class="alert alert-error">${esc(err.message)}</div>`;
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

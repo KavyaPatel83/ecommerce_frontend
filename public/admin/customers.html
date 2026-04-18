@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en" data-root="..">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Customers — Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/admin.css" />
+  </head>
+  <body class="admin-shell">
+    <div class="admin-top">
+      <div class="container">
+        <div class="admin-brand">Shop<span>Kart</span> Admin</div>
+        <nav class="admin-nav">
+          <a href="/admin/index.html">Dashboard</a>
+          <a class="active" href="/admin/customers.html">Customers</a>
+          <a href="/admin/products.html">Products</a>
+          <a href="/admin/orders.html">Orders</a>
+          <a href="/admin/database.html">Database</a>
+          <a href="/index.html">View storefront</a>
+        </nav>
+      </div>
+    </div>
+    <div class="admin-body container">
+      <h1 style="margin-top: 0">Customers</h1>
+      <p class="muted">Registered shoppers, contact details, and order counts.</p>
+      <div id="alert"></div>
+      <div class="table-wrap" style="margin-top: 14px">
+        <table class="data" id="tbl">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Phone</th>
+              <th>Address</th>
+              <th>Orders</th>
+              <th>Joined</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <script src="/js/api.js"></script>
+    <script>
+      function esc(s) {
+        const d = document.createElement('div');
+        d.textContent = s == null ? '' : String(s);
+        return d.innerHTML;
+      }
+      (async () => {
+        const me = await api('/api/me').catch(() => ({ user: null }));
+        if (!me.user || me.user.role !== 'admin') {
+          location.href = '/login.html';
+          return;
+        }
+        const tbody = document.querySelector('#tbl tbody');
+        try {
+          const { customers } = await api('/api/admin/customers');
+          tbody.innerHTML = customers
+            .map(
+              (c) => `<tr>
+              <td>${c.id}</td>
+              <td>${esc(c.full_name)}</td>
+              <td>${esc(c.email)}</td>
+              <td>${esc(c.phone)}</td>
+              <td style="max-width:220px;white-space:pre-wrap">${esc(c.address)}</td>
+              <td>${c.order_count}</td>
+              <td>${esc(c.created_at)}</td>
+            </tr>`
+            )
+            .join('');
+        } catch (e) {
+          document.getElementById('alert').innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
+        }
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Profile — ShopKart</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/store.css" />
+    <style>
+      .profile-container {
+        max-width: 600px;
+        margin: 40px auto;
+        background: #fff;
+        padding: 32px;
+        border-radius: 8px;
+        box-shadow: var(--shadow-md);
+      }
+      .profile-header {
+        text-align: center;
+        margin-bottom: 32px;
+      }
+      .profile-avatar {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 32px;
+        margin: 0 auto 16px;
+      }
+      .profile-form {
+        display: grid;
+        gap: 20px;
+      }
+      .form-group {
+        display: grid;
+        gap: 8px;
+      }
+      .form-group label {
+        font-weight: 600;
+        font-size: 14px;
+        color: var(--fk-text);
+      }
+      .form-group input {
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+        font-family: inherit;
+      }
+      .form-group input:focus {
+        outline: none;
+        border-color: #2874f0;
+        box-shadow: 0 0 0 2px rgba(40, 116, 240, 0.1);
+      }
+      .form-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: 24px;
+      }
+      .btn {
+        padding: 12px 20px;
+        border: 0;
+        border-radius: 4px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .btn-primary {
+        background: #2874f0;
+        color: white;
+      }
+      .btn-primary:hover {
+        background: #0a5cff;
+      }
+      .btn-secondary {
+        background: #f5f5f5;
+        color: var(--fk-text);
+        border: 1px solid #ddd;
+      }
+      .btn-secondary:hover {
+        background: #efefef;
+      }
+      .info-display {
+        display: grid;
+        gap: 16px;
+      }
+      .info-row {
+        padding: 12px 0;
+        border-bottom: 1px solid #f0f0f0;
+      }
+      .info-row:last-child {
+        border-bottom: none;
+      }
+      .info-label {
+        font-size: 12px;
+        color: #9a9a9a;
+        text-transform: uppercase;
+        margin-bottom: 4px;
+      }
+      .info-value {
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--fk-text);
+      }
+      .alert {
+        padding: 12px 16px;
+        border-radius: 4px;
+        margin-bottom: 16px;
+        font-size: 14px;
+      }
+      .alert-success {
+        background: #e6ffed;
+        color: #0a5c36;
+        border: 1px solid #b3e5b3;
+      }
+      .alert-error {
+        background: #fff5f5;
+        color: #9c0909;
+        border: 1px solid #ffb3b3;
+      }
+      .edit-btn {
+        padding: 8px 16px;
+        background: #2874f0;
+        color: white;
+        border: 0;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .edit-btn:hover {
+        background: #0a5cff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-wrap">
+      <div id="site-header"></div>
+      <main class="container">
+        <div class="profile-container">
+          <div class="profile-header">
+            <div class="profile-avatar" id="avatar">👤</div>
+            <h1 id="profile-name" style="margin: 0; font-size: 24px">My Profile</h1>
+          </div>
+          <div id="alert"></div>
+          <div id="content">
+            <p class="muted">Loading…</p>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script src="/js/api.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>
+      function showAlert(message, type = 'success') {
+        const alertEl = document.getElementById('alert');
+        alertEl.innerHTML = `<div class="alert alert-${type}">${message}</div>`;
+        setTimeout(() => {
+          alertEl.innerHTML = '';
+        }, 3000);
+      }
+
+      function getInitials(name) {
+        return name
+          .split(' ')
+          .map(n => n[0])
+          .join('')
+          .toUpperCase();
+      }
+
+      function renderViewMode(user) {
+        return `
+          <div class="info-display">
+            <div class="info-row">
+              <div class="info-label">Full Name</div>
+              <div class="info-value">${user.full_name || 'Not set'}</div>
+            </div>
+            <div class="info-row">
+              <div class="info-label">Email</div>
+              <div class="info-value">${user.email}</div>
+            </div>
+            <div class="info-row">
+              <div class="info-label">Phone</div>
+              <div class="info-value">${user.phone || 'Not set'}</div>
+            </div>
+            <div class="info-row">
+              <div class="info-label">Address</div>
+              <div class="info-value">${user.address || 'Not set'}</div>
+            </div>
+            <div class="info-row">
+              <div class="info-label">Account Type</div>
+              <div class="info-value" style="text-transform: capitalize">${user.role || 'customer'}</div>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-primary" onclick="enterEditMode(${JSON.stringify(user).replace(/"/g, '&quot;')})">Edit Profile</button>
+            <button class="btn btn-secondary" onclick="location.href='/index.html'">Back to Store</button>
+          </div>
+        `;
+      }
+
+      function renderEditMode(user) {
+        return `
+          <form id="profile-form" class="profile-form">
+            <div class="form-group">
+              <label for="full_name">Full Name</label>
+              <input type="text" id="full_name" name="full_name" value="${user.full_name || ''}" />
+            </div>
+            <div class="form-group">
+              <label for="email">Email (Read-only)</label>
+              <input type="email" id="email" name="email" value="${user.email}" disabled />
+            </div>
+            <div class="form-group">
+              <label for="phone">Phone Number</label>
+              <input type="tel" id="phone" name="phone" value="${user.phone || ''}" placeholder="10-digit mobile number" />
+            </div>
+            <div class="form-group">
+              <label for="address">Address</label>
+              <input type="text" id="address" name="address" value="${user.address || ''}" placeholder="Street address" />
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">Save Changes</button>
+              <button type="button" class="btn btn-secondary" onclick="exitEditMode()">Cancel</button>
+            </div>
+          </form>
+        `;
+      }
+
+      let currentUser = null;
+      let isEditMode = false;
+
+      async function enterEditMode(user) {
+        isEditMode = true;
+        currentUser = user;
+        const content = document.getElementById('content');
+        content.innerHTML = renderEditMode(user);
+        
+        const form = document.getElementById('profile-form');
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          
+          const formData = {
+            full_name: document.getElementById('full_name').value,
+            phone: document.getElementById('phone').value,
+            address: document.getElementById('address').value,
+          };
+
+          try {
+            await api('/api/profile', { method: 'PUT', body: formData });
+            currentUser = { ...currentUser, ...formData };
+            isEditMode = false;
+            document.getElementById('content').innerHTML = renderViewMode(currentUser);
+            showAlert('Profile updated successfully!', 'success');
+          } catch (error) {
+            showAlert(error.message, 'error');
+          }
+        });
+      }
+
+      function exitEditMode() {
+        isEditMode = false;
+        document.getElementById('content').innerHTML = renderViewMode(currentUser);
+      }
+
+      (async () => {
+        await renderTopNav();
+        const content = document.getElementById('content');
+        
+        try {
+          const response = await api('/api/me');
+          currentUser = response.user;
+          
+          // Update avatar
+          const avatar = document.getElementById('avatar');
+          avatar.textContent = getInitials(currentUser.name || 'User');
+          
+          // Update name in header
+          document.getElementById('profile-name').textContent = currentUser.full_name || 'My Profile';
+          
+          // Render profile
+          content.innerHTML = renderViewMode(currentUser);
+        } catch (error) {
+          if (error.status === 401) {
+            location.href = '/login.html';
+            return;
+          }
+          content.innerHTML = `<p class="muted">Error loading profile: ${error.message}</p>`;
+        }
+      })();
+    </script>
+  </body>
+</html>

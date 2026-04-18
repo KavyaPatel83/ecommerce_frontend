@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" data-root="..">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Orders — Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/admin.css" />
+  </head>
+  <body class="admin-shell">
+    <div class="admin-top">
+      <div class="container">
+        <div class="admin-brand">Shop<span>Kart</span> Admin</div>
+        <nav class="admin-nav">
+          <a href="/admin/index.html">Dashboard</a>
+          <a href="/admin/customers.html">Customers</a>
+          <a href="/admin/products.html">Products</a>
+          <a class="active" href="/admin/orders.html">Orders</a>
+          <a href="/admin/database.html">Database</a>
+          <a href="/index.html">View storefront</a>
+        </nav>
+      </div>
+    </div>
+    <div class="admin-body container">
+      <h1 style="margin-top: 0">Orders</h1>
+      <p class="muted">Customer purchases, totals, and fulfillment status (packed → shipped → delivered).</p>
+      <div id="alert"></div>
+      <div class="table-wrap" style="margin-top: 14px">
+        <table class="data" id="tbl">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Customer</th>
+              <th>Email</th>
+              <th>Total</th>
+              <th>Pay</th>
+              <th>Status</th>
+              <th>Ship to</th>
+              <th>When</th>
+              <th>Receipt</th>
+              <th>Update</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <script src="/js/api.js"></script>
+    <script>
+      function money(n) {
+        return '₹' + Number(n).toLocaleString('en-IN');
+      }
+      function esc(s) {
+        const d = document.createElement('div');
+        d.textContent = s == null ? '' : String(s);
+        return d.innerHTML;
+      }
+      const statuses = ['placed', 'confirmed', 'packed', 'shipped', 'delivered'];
+      async function load() {
+        const { orders } = await api('/api/admin/orders');
+        const tbody = document.querySelector('#tbl tbody');
+        tbody.innerHTML = orders
+          .map(
+            (o) => `<tr>
+            <td>${o.id}</td>
+            <td>${esc(o.full_name)}</td>
+            <td>${esc(o.email)}</td>
+            <td>${money(o.total)}</td>
+            <td>${esc((o.payment_method || 'cod').toUpperCase())}</td>
+            <td><span class="status-pill">${esc(o.status)}</span></td>
+            <td style="max-width:180px;white-space:pre-wrap">${esc(o.shipping_address)}</td>
+            <td>${esc(o.created_at)}</td>
+            <td><a href="/order.html?id=${o.id}" target="_blank" rel="noopener">Open</a></td>
+            <td>
+              <select data-oid="${o.id}" class="st-sel">
+                ${statuses.map((s) => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+              <button type="button" class="btn btn-secondary" data-act="apply" style="margin-top:6px;padding:6px 10px;font-size:12px;width:100%">Apply</button>
+            </td>
+          </tr>`
+          )
+          .join('');
+        tbody.querySelectorAll('button[data-act="apply"]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const tr = btn.closest('tr');
+            const sel = tr.querySelector('.st-sel');
+            const id = sel.getAttribute('data-oid');
+            try {
+              await api('/api/admin/orders/' + id, {
+                method: 'PATCH',
+                body: JSON.stringify({ status: sel.value }),
+              });
+              document.getElementById('alert').innerHTML = `<div class="alert alert-success">Order #${id} → ${esc(sel.value)}</div>`;
+              await load();
+            } catch (e) {
+              document.getElementById('alert').innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
+            }
+          });
+        });
+      }
+      (async () => {
+        const me = await api('/api/me').catch(() => ({ user: null }));
+        if (!me.user || me.user.role !== 'admin') {
+          location.href = '/login.html';
+          return;
+        }
+        try {
+          await load();
+        } catch (e) {
+          document.getElementById('alert').innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
+        }
+      })();
+    </script>
+  </body>
+</html>

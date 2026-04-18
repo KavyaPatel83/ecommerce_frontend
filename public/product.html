@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Product — ShopKart</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/store.css" />
+  </head>
+  <body>
+    <div class="page-wrap">
+      <div id="site-header"></div>
+      <main class="container">
+        <p class="muted" style="margin-top: 12px"><a href="/index.html">← Back to shop</a></p>
+        <div id="root"></div>
+      </main>
+    </div>
+    <script src="/js/api.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>
+      function money(n) {
+        return '₹' + Number(n).toLocaleString('en-IN');
+      }
+      function id() {
+        return new URLSearchParams(location.search).get('id');
+      }
+      (async () => {
+        await renderTopNav();
+        const root = document.getElementById('root');
+        const pid = id();
+        if (!pid) {
+          root.innerHTML = '<p class="muted">Missing product id.</p>';
+          return;
+        }
+        let product;
+        try {
+          const data = await api('/api/products/' + encodeURIComponent(pid));
+          product = data.product;
+        } catch {
+          root.innerHTML = '<p class="muted">Product not found.</p>';
+          return;
+        }
+        root.innerHTML = `
+          <div class="product-detail" style="margin-top: 12px">
+            <div class="pd-gallery"><img alt="" /></div>
+            <div>
+              <h1 class="pd-title"></h1>
+              <p class="muted pd-meta"></p>
+              <div class="pd-price"></div>
+              <p class="pd-desc"></p>
+              <div class="pd-actions">
+                <button class="btn btn-secondary" type="button" id="btn-cart">Add to cart</button>
+                <a class="btn btn-primary" href="/cart.html">Go to cart</a>
+              </div>
+              <p id="line-msg" class="muted" style="margin-top:12px"></p>
+            </div>
+          </div>`;
+        root.querySelector('.pd-gallery img').src = product.image_url;
+        root.querySelector('.pd-title').textContent = product.name;
+        root.querySelector('.pd-meta').textContent = `${product.category_name || ''} · In stock: ${product.stock}`;
+        root.querySelector('.pd-price').textContent = money(product.price);
+        root.querySelector('.pd-desc').textContent = product.description || '';
+        document.getElementById('btn-cart').addEventListener('click', async () => {
+          const msg = document.getElementById('line-msg');
+          msg.textContent = '';
+          try {
+            await api('/api/cart', {
+              method: 'POST',
+              body: JSON.stringify({ product_id: product.id, quantity: 1 }),
+            });
+            msg.textContent = 'Added to cart.';
+          } catch (e) {
+            if (e.status === 401) location.href = '/login.html';
+            else msg.textContent = e.message;
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

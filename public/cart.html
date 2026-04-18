@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cart — ShopKart</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/store.css" />
+  </head>
+  <body>
+    <div class="page-wrap">
+      <div id="site-header"></div>
+      <main class="container layout-2" style="margin-top: 18px">
+        <div>
+          <h1 style="margin-top: 0">Shopping cart</h1>
+          <div id="alert"></div>
+          <div class="table-wrap" id="cart-wrap">
+            <p class="muted" style="padding: 16px">Loading…</p>
+          </div>
+        </div>
+        <aside class="summary-card" id="summary" style="display: none">
+          <h2 style="margin-top: 0; font-size: 18px">Price details</h2>
+          <div class="summary-row"><span>Subtotal</span><span id="subtotal"></span></div>
+          <div class="summary-row"><span>Delivery</span><span>₹0</span></div>
+          <div class="summary-row summary-total"><span>Total</span><span id="total"></span></div>
+          <a class="btn btn-primary btn-block" href="/checkout.html" style="margin-top: 14px">Place order</a>
+          <p class="muted" style="margin-top: 10px; font-size: 12px">Review address on the next step before payment.</p>
+        </aside>
+      </main>
+    </div>
+    <script src="/js/api.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>
+      function money(n) {
+        return '₹' + Number(n).toLocaleString('en-IN');
+      }
+      async function loadCart() {
+        const wrap = document.getElementById('cart-wrap');
+        const summary = document.getElementById('summary');
+        let items;
+        try {
+          const data = await api('/api/cart');
+          items = data.items;
+        } catch (e) {
+          if (e.status === 401) {
+            location.href = '/login.html';
+            return;
+          }
+          wrap.innerHTML = `<p class="muted">${e.message}</p>`;
+          return;
+        }
+        if (!items.length) {
+          wrap.innerHTML = `<p class="muted" style="padding:16px">Your cart is empty. <a href="/index.html">Continue shopping</a></p>`;
+          summary.style.display = 'none';
+          return;
+        }
+        summary.style.display = 'block';
+        let sub = 0;
+        wrap.innerHTML = `
+          <table class="cart-table">
+            <thead><tr><th>Item</th><th>Price</th><th>Qty</th><th>Subtotal</th><th></th></tr></thead>
+            <tbody>
+              ${items
+                .map((it) => {
+                  const line = it.quantity * it.price;
+                  sub += line;
+                  return `<tr data-pid="${it.product_id}">
+                    <td><a class="cart-item-title" href="/product.html?id=${it.product_id}">${it.name}</a></td>
+                    <td>${money(it.price)}</td>
+                    <td>
+                      <div class="qty-control">
+                        <button type="button" data-act="dec">−</button>
+                        <span>${it.quantity}</span>
+                        <button type="button" data-act="inc">+</button>
+                      </div>
+                      <div class="muted" style="font-size:11px;margin-top:4px">Max ${it.stock}</div>
+                    </td>
+                    <td>${money(line)}</td>
+                    <td><button type="button" class="btn btn-ghost" data-act="remove" style="padding:6px 10px;font-size:12px">Remove</button></td>
+                  </tr>`;
+                })
+                .join('')}
+            </tbody>
+          </table>`;
+        document.getElementById('subtotal').textContent = money(sub);
+        document.getElementById('total').textContent = money(sub);
+
+        wrap.querySelectorAll('tr[data-pid]').forEach((row) => {
+          const pid = row.getAttribute('data-pid');
+          const qtySpan = row.querySelector('.qty-control span');
+          row.addEventListener('click', async (ev) => {
+            const t = ev.target;
+            if (!(t instanceof HTMLElement)) return;
+            const act = t.getAttribute('data-act');
+            if (!act) return;
+            const current = Number(qtySpan.textContent);
+            let next = current;
+            if (act === 'inc') next = current + 1;
+            if (act === 'dec') next = current - 1;
+            if (act === 'remove') next = 0;
+            try {
+              await api('/api/cart/' + pid, { method: 'PATCH', body: JSON.stringify({ quantity: next }) });
+              await loadCart();
+              await renderTopNav();
+            } catch (e) {
+              document.getElementById('alert').innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+            }
+          });
+        });
+      }
+      (async () => {
+        await renderTopNav();
+        await loadCart();
+      })();
+    </script>
+  </body>
+</html>

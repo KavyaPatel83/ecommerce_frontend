@@ -1,0 +1,44 @@
+@import url('./store.css');
+
+.admin-shell {
+  background: #f1f3f6;
+  min-height: 100vh;
+}
+.admin-top {
+  background: #172337;
+  color: #fff;
+  padding: 12px 0;
+}
+.admin-top .container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.admin-brand {
+  font-weight: 800;
+  font-size: 18px;
+}
+.admin-brand span {
+  color: #ffe11b;
+}
+.admin-nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.admin-nav a {
+  color: #dbe7ff;
+  padding: 6px 10px;
+  border-radius: 2px;
+  font-size: 14px;
+}
+.admin-nav a:hover,
+.admin-nav a.active {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.admin-body {
+  padding: 20px 0 40px;
+}

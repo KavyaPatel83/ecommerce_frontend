@@ -1,0 +1,9 @@
+{
+  "name": "ecommerce-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ShopKart e-commerce frontend - Vanilla JavaScript, HTML5, CSS3",
+  "scripts": {
+    "start": "echo 'Serve the public folder using a web server (backend serves as static files)'"
+  }
+}

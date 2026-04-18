@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ShopKart — Online Shopping</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/store.css" />
+  </head>
+  <body>
+    <div class="page-wrap">
+      <div id="site-header"></div>
+      <div class="category-bar">
+        <div class="container" id="category-chips"></div>
+      </div>
+      <main class="container">
+        <section class="hero">
+          <div class="hero-inner">
+            <div>
+              <h1>Deals of the day</h1>
+              <p>Top electronics, fashion, and home picks with fast checkout and order tracking.</p>
+              <span class="hero-badge">Min 20% off on bestsellers</span>
+            </div>
+            <div class="muted" style="text-align: right; font-size: 14px">
+              Pay on delivery available in select pincodes · Easy returns
+            </div>
+          </div>
+        </section>
+        <h2 class="section-title">Featured products</h2>
+        <div id="product-grid" class="product-grid"></div>
+        <p id="shop-msg" class="muted" style="display: none"></p>
+      </main>
+    </div>
+    <script src="/js/api.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>
+      function money(n) {
+        return '₹' + Number(n).toLocaleString('en-IN');
+      }
+      function qs() {
+        return new URLSearchParams(location.search);
+      }
+      async function loadCategories(activeId) {
+        const { categories } = await api('/api/categories');
+        const wrap = document.getElementById('category-chips');
+        const allActive = !activeId;
+        wrap.innerHTML =
+          `<a class="chip ${allActive ? 'active' : ''}" href="/index.html${qs().get('q') ? '?q=' + encodeURIComponent(qs().get('q')) : ''}">All</a>` +
+          categories
+            .map(
+              (c) =>
+                `<a class="chip ${String(c.id) === String(activeId) ? 'active' : ''}" href="/index.html?category=${c.id}${
+                  qs().get('q') ? '&q=' + encodeURIComponent(qs().get('q')) : ''
+                }">${c.name}</a>`
+            )
+            .join('');
+      }
+      async function loadProducts() {
+        const grid = document.getElementById('product-grid');
+        const msg = document.getElementById('shop-msg');
+        msg.style.display = 'none';
+        grid.innerHTML = '<p class="muted">Loading…</p>';
+        const q = qs().get('q') || '';
+        const cat = qs().get('category') || '';
+        const url = new URL('/api/products', location.origin);
+        if (q) url.searchParams.set('q', q);
+        if (cat) url.searchParams.set('category', cat);
+        const { products } = await api(url.pathname + url.search);
+        if (!products.length) {
+          grid.innerHTML = '';
+          msg.textContent = 'No products match your filters.';
+          msg.style.display = 'block';
+          return;
+        }
+        grid.innerHTML = products
+          .map(
+            (p) => `
+          <article class="card">
+            <a href="/product.html?id=${p.id}">
+              <div class="card-img-wrap"><img src="${p.image_url}" alt="" loading="lazy" /></div>
+              <div class="card-body">
+                <div class="card-title">${p.name}</div>
+                <div class="card-price">${money(p.price)} <small>${p.category_name || ''}</small></div>
+                <div class="card-actions">
+                  <a class="btn btn-primary btn-block" href="/product.html?id=${p.id}">View</a>
+                </div>
+              </div>
+            </a>
+          </article>`
+          )
+          .join('');
+      }
+      (async function init() {
+        await renderTopNav();
+        const cat = qs().get('category') || '';
+        await loadCategories(cat);
+        await loadProducts();
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en" data-root="..">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Database — Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/admin.css" />
+  </head>
+  <body class="admin-shell">
+    <div class="admin-top">
+      <div class="container">
+        <div class="admin-brand">Shop<span>Kart</span> Admin</div>
+        <nav class="admin-nav">
+          <a href="/admin/index.html">Dashboard</a>
+          <a href="/admin/customers.html">Customers</a>
+          <a href="/admin/products.html">Products</a>
+          <a href="/admin/orders.html">Orders</a>
+          <a class="active" href="/admin/database.html">Database</a>
+          <a href="/index.html">View storefront</a>
+        </nav>
+      </div>
+    </div>
+    <div class="admin-body container">
+      <h1 style="margin-top: 0">Database overview</h1>
+      <p class="muted">
+        This shop now persists data in <strong>MongoDB</strong>. You can inspect all collections directly in MongoDB Compass using the local connection configured on this server.
+      </p>
+      <div id="alert"></div>
+      <div class="stat-grid" id="meta"></div>
+      <div class="summary-card" style="margin-bottom: 16px">
+        <h2 style="margin-top: 0; font-size: 16px">Collections &amp; document counts</h2>
+        <p class="muted" style="margin-top: 0; font-size: 13px">
+          Password hashes are never listed here. Use <strong>MongoDB Compass</strong> on your own machine if you need direct collection-level inspection.
+        </p>
+        <div class="table-wrap" style="margin-top: 12px">
+          <table class="data" id="tbl">
+            <thead>
+              <tr>
+                <th>Collection</th>
+                <th>Documents</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="summary-card">
+        <h2 style="margin-top: 0; font-size: 16px">Latest orders (from DB)</h2>
+        <div class="table-wrap" style="margin-top: 12px">
+          <table class="data" id="ord">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Customer</th>
+                <th>Total</th>
+                <th>Pay</th>
+                <th>Status</th>
+                <th>When</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <script src="/js/api.js"></script>
+    <script>
+      function esc(s) {
+        const d = document.createElement('div');
+        d.textContent = s == null ? '' : String(s);
+        return d.innerHTML;
+      }
+      function money(n) {
+        return '₹' + Number(n).toLocaleString('en-IN');
+      }
+      (async () => {
+        const me = await api('/api/me').catch(() => ({ user: null }));
+        if (!me.user || me.user.role !== 'admin') {
+          location.href = '/login.html';
+          return;
+        }
+        try {
+          const d = await api('/api/admin/database');
+          document.getElementById('meta').innerHTML = `
+            <div class="stat-card"><h3>Engine</h3><p>${esc(d.engine)}</p></div>
+            <div class="stat-card"><h3>Database</h3><p style="font-size:15px">${esc(d.file)}</p></div>
+            <div class="stat-card"><h3>Connection</h3><p style="font-size:13px;font-weight:600">${esc(d.pathHint)}</p></div>`;
+          const tb = document.querySelector('#tbl tbody');
+          tb.innerHTML = (d.tables || [])
+            .map((t) => `<tr><td><code>${esc(t.name)}</code></td><td>${t.rows}</td></tr>`)
+            .join('');
+          const ob = document.querySelector('#ord tbody');
+          ob.innerHTML = (d.recentOrders || [])
+            .map(
+              (o) => `<tr>
+              <td>${o.id}</td>
+              <td>${esc(o.full_name)}<div class="muted" style="font-size:12px">${esc(o.email)}</div></td>
+              <td>${money(o.total)}</td>
+              <td>${esc((o.payment_method || 'cod').toUpperCase())}</td>
+              <td>${esc(o.status)}</td>
+              <td>${esc(o.created_at)}</td>
+            </tr>`
+            )
+            .join('');
+        } catch (e) {
+          document.getElementById('alert').innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
+        }
+      })();
+    </script>
+  </body>
+</html>

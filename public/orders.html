@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My orders — ShopKart</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/store.css" />
+  </head>
+  <body>
+    <div class="page-wrap">
+      <div id="site-header"></div>
+      <main class="container" style="margin: 20px auto 40px">
+        <h1 style="margin-top: 0">My orders</h1>
+        <div id="root"><p class="muted">Loading…</p></div>
+      </main>
+    </div>
+    <script src="/js/api.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>
+      function money(n) {
+        return '₹' + Number(n).toLocaleString('en-IN');
+      }
+      function statusClass(s) {
+        const x = String(s).toLowerCase();
+        if (x === 'shipped' || x === 'packed') return 'status-pill status-shipped';
+        if (x === 'delivered') return 'status-pill status-delivered';
+        return 'status-pill';
+      }
+      (async () => {
+        await renderTopNav();
+        const root = document.getElementById('root');
+        let orders;
+        try {
+          const data = await api('/api/orders');
+          orders = data.orders;
+        } catch (e) {
+          if (e.status === 401) {
+            location.href = '/login.html';
+            return;
+          }
+          root.innerHTML = `<p class="muted">${e.message}</p>`;
+          return;
+        }
+        if (!orders.length) {
+          root.innerHTML = `<p class="muted">No orders yet. <a href="/index.html">Start shopping</a></p>`;
+          return;
+        }
+        root.innerHTML = `<div class="orders-list">${orders
+          .map(
+            (o) => `
+          <div class="order-card">
+            <div>
+              <strong>Order #${o.id}</strong>
+              <div class="muted" style="margin-top:4px">${new Date(o.created_at).toLocaleString()}</div>
+              <div style="margin-top:6px">${money(o.total)}</div>
+            </div>
+            <div>
+              <span class="${statusClass(o.status)}">${o.status}</span>
+              <div style="margin-top:8px"><a href="/order.html?id=${o.id}">View details</a></div>
+            </div>
+          </div>`
+          )
+          .join('')}</div>`;
+      })();
+    </script>
+  </body>
+</html>

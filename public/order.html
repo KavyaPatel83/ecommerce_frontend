@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Order detail — ShopKart</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/store.css" />
+  </head>
+  <body>
+    <div class="page-wrap">
+      <div id="site-header"></div>
+      <main class="container" style="margin: 20px auto 40px">
+        <p class="muted"><a href="/orders.html">← My orders</a></p>
+        <div id="root"><p class="muted">Loading…</p></div>
+      </main>
+    </div>
+    <script src="/js/api.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>
+      function money(n) {
+        return '₹' + Number(n).toLocaleString('en-IN');
+      }
+      (async () => {
+        await renderTopNav();
+        const id = new URLSearchParams(location.search).get('id');
+        const root = document.getElementById('root');
+        if (!id) {
+          root.innerHTML = '<p class="muted">Missing order id.</p>';
+          return;
+        }
+        let data;
+        try {
+          data = await api('/api/orders/' + encodeURIComponent(id));
+        } catch (e) {
+          if (e.status === 401) location.href = '/login.html';
+          root.innerHTML = `<p class="muted">${e.message}</p>`;
+          return;
+        }
+        const { order, items } = data;
+        root.innerHTML = `
+          <h1 style="margin-top:8px">Order #${order.id}</h1>
+          <p class="muted">Placed ${new Date(order.created_at).toLocaleString()} · Status: <strong></strong></p>
+          <p class="muted" id="pay-line"></p>
+          <p><strong>Ship to:</strong> <span id="ship-to"></span></p>
+          <div class="table-wrap" style="margin-top:16px">
+            <table class="cart-table">
+              <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Line</th></tr></thead>
+              <tbody id="oi-body"></tbody>
+            </table>
+          </div>
+          <p id="order-total" style="font-size:18px;font-weight:700;margin-top:12px"></p>`;
+        root.querySelector('strong').textContent = order.status;
+        const pay = (order.payment_method || 'cod').toLowerCase();
+        const payLabel =
+          pay === 'upi' ? 'UPI' : pay === 'card' ? 'Credit / Debit card' : 'Cash on delivery';
+        document.getElementById('pay-line').textContent = 'Payment: ' + payLabel;
+        document.getElementById('ship-to').textContent = order.shipping_address || '';
+        const tb = document.getElementById('oi-body');
+        items.forEach((it) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td></td><td></td><td></td><td></td>`;
+          const cells = tr.querySelectorAll('td');
+          cells[0].textContent = it.name;
+          cells[1].textContent = String(it.quantity);
+          cells[2].textContent = money(it.unit_price);
+          cells[3].textContent = money(it.quantity * it.unit_price);
+          tb.appendChild(tr);
+        });
+        document.getElementById('order-total').textContent = 'Total ' + money(order.total);
+      })();
+    </script>
+  </body>
+</html>

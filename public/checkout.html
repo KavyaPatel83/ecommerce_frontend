@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Checkout — ShopKart</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/store.css" />
+  </head>
+  <body>
+    <div class="page-wrap">
+      <div id="site-header"></div>
+      <main class="container checkout-page">
+        <div class="checkout-head">
+          <div>
+            <h1>Checkout</h1>
+            <p class="muted checkout-sub">Review items, delivery address, and payment. Orders are saved to the store database.</p>
+          </div>
+          <div class="checkout-trust muted">
+            <span>🔒 Secure checkout</span>
+            <span>Easy returns</span>
+          </div>
+        </div>
+        <div id="alert"></div>
+        <div class="checkout-grid">
+          <section class="checkout-main">
+            <form id="co-form" class="checkout-form">
+              <div class="co-card">
+                <div class="co-card-head">
+                  <span class="co-step">1</span>
+                  <div>
+                    <h2>Delivery address</h2>
+                    <p class="muted co-hint">We’ll ship to this address. You can edit before confirming.</p>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="addr_phone">Mobile number</label>
+                  <input id="addr_phone" name="addr_phone" type="tel" inputmode="numeric" maxlength="15" required placeholder="10-digit mobile" />
+                </div>
+                <div class="field">
+                  <label for="addr_line">Flat, House no., Building, Company, Apartment</label>
+                  <input id="addr_line" name="addr_line" required placeholder="e.g. 12/B, Sunrise Apartments" />
+                </div>
+                <div class="co-row-2">
+                  <div class="field">
+                    <label for="addr_city">Town / City</label>
+                    <input id="addr_city" name="addr_city" required placeholder="City" />
+                  </div>
+                  <div class="field">
+                    <label for="addr_pin">Pincode</label>
+                    <input id="addr_pin" name="addr_pin" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required placeholder="380001" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="addr_extra">Area, Street, landmark (optional)</label>
+                  <textarea id="addr_extra" name="addr_extra" rows="2" placeholder="Nearby landmark helps delivery"></textarea>
+                </div>
+              </div>
+
+              <div class="co-card">
+                <div class="co-card-head">
+                  <span class="co-step">2</span>
+                  <div>
+                    <h2>Payment method</h2>
+                    <p class="muted co-hint">Demo only — no real charge. Choice is stored with your order for admin review.</p>
+                  </div>
+                </div>
+                <div class="pay-grid" role="radiogroup" aria-label="Payment method">
+                  <label class="pay-option">
+                    <input type="radio" name="payment_method" value="cod" checked />
+                    <span class="pay-body">
+                      <strong>Cash on delivery</strong>
+                      <small>Pay when your order arrives</small>
+                    </span>
+                  </label>
+                  <label class="pay-option">
+                    <input type="radio" name="payment_method" value="upi" />
+                    <span class="pay-body">
+                      <strong>UPI</strong>
+                      <small>Pay with any UPI app (demo)</small>
+                    </span>
+                  </label>
+                  <label class="pay-option">
+                    <input type="radio" name="payment_method" value="card" />
+                    <span class="pay-body">
+                      <strong>Credit / Debit card</strong>
+                      <small>Visa, Mastercard, RuPay (demo)</small>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="co-actions co-actions-mobile">
+                <button class="btn btn-primary btn-block" type="submit" id="btn-pay">Confirm order</button>
+                <p class="muted" style="margin-top: 10px; text-align: center">
+                  <a href="/cart.html">← Back to cart</a>
+                </p>
+              </div>
+            </form>
+          </section>
+
+          <aside class="checkout-aside">
+            <div class="co-summary co-card">
+              <h2 class="co-summary-title">Order summary</h2>
+              <div id="line-items" class="co-line-items"></div>
+              <div class="co-divider"></div>
+              <div class="summary-row"><span>Price (items)</span><span id="sum-items"></span></div>
+              <div class="summary-row"><span>Delivery</span><span class="co-free">FREE</span></div>
+              <div class="summary-row summary-total"><span>Total</span><span id="sum-total"></span></div>
+              <button form="co-form" class="btn btn-primary btn-block co-desktop-btn" type="submit">Confirm order</button>
+              <p class="muted co-foot">
+                Staff can review this order in <a href="/admin/orders.html">Admin → Orders</a> and inspect tables in
+                <a href="/admin/database.html">Admin → Database</a>.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+    <script src="/js/api.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>
+      function money(n) {
+        return '₹' + Number(n).toLocaleString('en-IN');
+      }
+      function esc(s) {
+        const d = document.createElement('div');
+        d.textContent = s == null ? '' : String(s);
+        return d.innerHTML;
+      }
+      function buildAddress() {
+        const line = document.getElementById('addr_line').value.trim();
+        const city = document.getElementById('addr_city').value.trim();
+        const pin = document.getElementById('addr_pin').value.trim();
+        const phone = document.getElementById('addr_phone').value.trim();
+        const extra = document.getElementById('addr_extra').value.trim();
+        const parts = [line];
+        if (extra) parts.push(extra);
+        parts.push(`${city} — ${pin}`);
+        if (phone) parts.push(`Phone: ${phone}`);
+        return parts.join('\n');
+      }
+      (async () => {
+        await renderTopNav();
+        const me = await api('/api/me').catch(() => ({ user: null }));
+        if (!me.user || me.user.role === 'admin') {
+          location.href = '/login.html';
+          return;
+        }
+        document.getElementById('addr_phone').value = me.user.phone || '';
+        const saved = (me.user.address || '').split('\n');
+        if (saved[0]) document.getElementById('addr_line').value = saved[0];
+        if (saved[1]) document.getElementById('addr_extra').value = saved[1];
+        let items;
+        try {
+          const c = await api('/api/cart');
+          items = c.items;
+        } catch {
+          location.href = '/login.html';
+          return;
+        }
+        if (!items.length) {
+          location.href = '/cart.html';
+          return;
+        }
+        const sub = items.reduce((s, it) => s + it.quantity * it.price, 0);
+        const list = document.getElementById('line-items');
+        list.innerHTML = items
+          .map(
+            (it) => `
+          <div class="co-line">
+            <div class="co-thumb"><img src="${it.image_url}" alt="" loading="lazy" /></div>
+            <div class="co-line-body">
+              <div class="co-line-name">${esc(it.name)}</div>
+              <div class="muted">Qty ${it.quantity} × ${money(it.price)}</div>
+            </div>
+            <div class="co-line-price">${money(it.quantity * it.price)}</div>
+          </div>`
+          )
+          .join('');
+        document.getElementById('sum-items').textContent = money(sub);
+        document.getElementById('sum-total').textContent = money(sub);
+
+        function syncPayHighlight() {
+          document.querySelectorAll('.pay-option').forEach((lab) => {
+            const on = !!(lab.querySelector('input') && lab.querySelector('input').checked);
+            lab.classList.toggle('selected', on);
+          });
+        }
+        document.querySelectorAll('input[name="payment_method"]').forEach((r) => r.addEventListener('change', syncPayHighlight));
+        syncPayHighlight();
+
+        document.getElementById('co-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const alertBox = document.getElementById('alert');
+          alertBox.innerHTML = '';
+          const pin = document.getElementById('addr_pin').value.trim();
+          if (!/^\d{6}$/.test(pin)) {
+            alertBox.innerHTML = `<div class="alert alert-error">Please enter a valid 6-digit pincode.</div>`;
+            return;
+          }
+          const pay = (document.querySelector('input[name="payment_method"]:checked') || {}).value || 'cod';
+          const btn = document.getElementById('btn-pay');
+          const deskBtn = document.querySelector('.co-desktop-btn');
+          [btn, deskBtn].forEach((b) => b && (b.disabled = true));
+          try {
+            const { order } = await api('/api/checkout', {
+              method: 'POST',
+              body: JSON.stringify({
+                shipping_address: buildAddress(),
+                payment_method: pay,
+              }),
+            });
+            alertBox.innerHTML = `<div class="alert alert-success">Order #${order.id} confirmed (${String(
+              order.payment_method || pay
+            ).toUpperCase()}). Track it under My Orders.</div>`;
+            setTimeout(() => (location.href = '/orders.html'), 1000);
+          } catch (err) {
+            alertBox.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+            [btn, deskBtn].forEach((b) => b && (b.disabled = false));
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

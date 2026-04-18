@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" data-root="..">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin — ShopKart</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/admin.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+      .chart-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+        gap: 16px;
+        margin: 24px 0;
+      }
+      .chart-card {
+        background: white;
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+        padding: 16px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      }
+      .chart-card h3 {
+        margin: 0 0 12px 0;
+        font-size: 14px;
+        font-weight: 600;
+        color: #333;
+      }
+      .chart-container {
+        position: relative;
+        height: 300px;
+      }
+    </style>
+  </head>
+  <body class="admin-shell">
+    <div class="admin-top">
+      <div class="container">
+        <div class="admin-brand">Shop<span>Kart</span> Admin</div>
+        <nav class="admin-nav">
+          <a class="active" href="/admin/index.html">Dashboard</a>
+          <a href="/admin/customers.html">Customers</a>
+          <a href="/admin/products.html">Products</a>
+          <a href="/admin/orders.html">Orders</a>
+          <a href="/admin/database.html">Database</a>
+          <a href="/index.html">View storefront</a>
+        </nav>
+      </div>
+    </div>
+    <div class="admin-body container">
+      <h1 style="margin-top: 0">Dashboard</h1>
+      <div id="alert"></div>
+      <div class="stat-grid" id="stats">
+        <p class="muted">Loading…</p>
+      </div>
+
+      <div class="chart-grid">
+        <div class="chart-card">
+          <h3>Revenue Trend</h3>
+          <div class="chart-container">
+            <canvas id="revenueChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <h3>Order Status Distribution</h3>
+          <div class="chart-container">
+            <canvas id="statusChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <h3>Top Products</h3>
+          <div class="chart-container">
+            <canvas id="productsChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <h3>Category Distribution</h3>
+          <div class="chart-container">
+            <canvas id="categoryChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-card">
+        <h2 style="margin-top: 0; font-size: 16px">Quick actions</h2>
+        <p class="muted" style="margin-bottom: 12px">Update shipment status from Orders. Manage catalog from Products.</p>
+        <a class="btn btn-secondary" href="/admin/orders.html">Open orders</a>
+        <a class="btn btn-ghost" href="/admin/products.html" style="margin-left: 8px">Manage products</a>
+        <a class="btn btn-ghost" href="/admin/database.html" style="margin-left: 8px">View database</a>
+      </div>
+    </div>
+    <script src="/js/api.js"></script>
+    <script>
+      function money(n) {
+        return '₹' + Number(n).toLocaleString('en-IN');
+      }
+
+      let charts = {};
+
+      function initRevenueChart(data) {
+        const ctx = document.getElementById('revenueChart').getContext('2d');
+        if (charts.revenue) charts.revenue.destroy();
+        
+        const labels = data.map(d => `${d._id.month}/${d._id.year}`);
+        const revenues = data.map(d => d.revenue);
+        
+        charts.revenue = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Revenue (₹)',
+              data: revenues,
+              borderColor: '#4CAF50',
+              backgroundColor: 'rgba(76, 175, 80, 0.1)',
+              borderWidth: 2,
+              fill: true,
+              tension: 0.4,
+              pointRadius: 4,
+              pointBackgroundColor: '#4CAF50'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: true, position: 'top' }
+            },
+            scales: {
+              y: { beginAtZero: true, ticks: { callback: v => '₹' + v.toLocaleString() } }
+            }
+          }
+        });
+      }
+
+      function initStatusChart(data) {
+        const ctx = document.getElementById('statusChart').getContext('2d');
+        if (charts.status) charts.status.destroy();
+        
+        const labels = data.map(d => d._id || 'Unknown');
+        const counts = data.map(d => d.count);
+        const colors = ['#FF9800', '#2196F3', '#4CAF50', '#9C27B0', '#F44336'];
+        
+        charts.status = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels,
+            datasets: [{
+              data: counts,
+              backgroundColor: colors.slice(0, counts.length),
+              borderColor: 'white',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: true, position: 'bottom' }
+            }
+          }
+        });
+      }
+
+      function initProductsChart(data) {
+        const ctx = document.getElementById('productsChart').getContext('2d');
+        if (charts.products) charts.products.destroy();
+        
+        const labels = data.map(d => d.product_name || 'Unknown').slice(0, 8);
+        const quantities = data.map(d => d.total_quantity).slice(0, 8);
+        
+        charts.products = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Units Sold',
+              data: quantities,
+              backgroundColor: '#2196F3',
+              borderColor: '#1976D2',
+              borderWidth: 1
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false }
+            },
+            scales: {
+              x: { beginAtZero: true }
+            }
+          }
+        });
+      }
+
+      function initCategoryChart(data) {
+        const ctx = document.getElementById('categoryChart').getContext('2d');
+        if (charts.category) charts.category.destroy();
+        
+        const labels = data.map(d => d._id || 'Unknown');
+        const counts = data.map(d => d.count);
+        const colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#98D8C8', '#F7DC6F'];
+        
+        charts.category = new Chart(ctx, {
+          type: 'pie',
+          data: {
+            labels,
+            datasets: [{
+              data: counts,
+              backgroundColor: colors.slice(0, counts.length),
+              borderColor: 'white',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: true, position: 'bottom' }
+            }
+          }
+        });
+      }
+
+      (async () => {
+        const alertBox = document.getElementById('alert');
+        const me = await api('/api/me').catch(() => ({ user: null }));
+        if (!me.user || me.user.role !== 'admin') {
+          location.href = '/login.html';
+          return;
+        }
+        try {
+          // Load summary stats
+          const s = await api('/api/admin/summary');
+          document.getElementById('stats').innerHTML = `
+            <div class="stat-card"><h3>Customers</h3><p>${s.customers}</p></div>
+            <div class="stat-card"><h3>Products</h3><p>${s.products}</p></div>
+            <div class="stat-card"><h3>Orders</h3><p>${s.orders}</p></div>
+            <div class="stat-card"><h3>Gross sales</h3><p>${money(s.revenue)}</p></div>`;
+
+          // Load analytics data
+          const analytics = await api('/api/admin/analytics');
+          
+          if (analytics.revenueByMonth && analytics.revenueByMonth.length > 0) {
+            initRevenueChart(analytics.revenueByMonth);
+          }
+          
+          if (analytics.statusDistribution && analytics.statusDistribution.length > 0) {
+            initStatusChart(analytics.statusDistribution);
+          }
+          
+          if (analytics.topProducts && analytics.topProducts.length > 0) {
+            initProductsChart(analytics.topProducts);
+          }
+          
+          if (analytics.categoryDistribution && analytics.categoryDistribution.length > 0) {
+            initCategoryChart(analytics.categoryDistribution);
+          }
+        } catch (e) {
+          alertBox.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+        }
+      })();
+    </script>
+  </body>
+</html>
